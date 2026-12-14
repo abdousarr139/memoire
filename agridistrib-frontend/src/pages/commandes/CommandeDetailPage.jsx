@@ -128,7 +128,7 @@ function CommandeDetailPage() {
       {/* Retour */}
       <button onClick={() => navigate(retourVentes ? '/agriculteur/ventes' : '/commandes')}
         className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 transition-colors">
-        <ArrowLeft size={16} /> {retourVentes ? 'Mes ventes' : 'Mes commandes'}
+        <ArrowLeft size={16} /> {retourVentes ? 'Mes ventes' : isAdmin ? 'Commandes' : 'Mes commandes'}
       </button>
 
       {/* ---- Récapitulatif commande ---- */}

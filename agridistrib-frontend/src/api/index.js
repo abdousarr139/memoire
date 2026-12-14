@@ -124,6 +124,10 @@ export const commandeApi = {
   getMesVentes: (params) =>
     axiosInstance.get('/commandes/mes-ventes', { params }).then(r => r.data),
 
+  /** Toutes les commandes de la marketplace (ADMIN) */
+  getToutes: (params) =>
+    axiosInstance.get('/commandes', { params }).then(r => r.data),
+
   getById: (id) =>
     axiosInstance.get(`/commandes/${id}`).then(r => r.data),
 

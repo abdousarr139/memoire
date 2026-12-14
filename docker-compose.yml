@@ -63,7 +63,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE:         docker
-      SPRING_DATASOURCE_URL:          jdbc:postgresql://postgres:5432/${POSTGRES_DB:-agridistrib_db}
+      SPRING_DATASOURCE_URL:          jdbc:postgresql://postgres:5432/${APP_DB:-${POSTGRES_DB:-agridistrib_db}}
       SPRING_DATASOURCE_USERNAME:     ${POSTGRES_USER:-agridistrib_user}
       SPRING_DATASOURCE_PASSWORD:     ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
       SPRING_DATA_REDIS_HOST:         redis

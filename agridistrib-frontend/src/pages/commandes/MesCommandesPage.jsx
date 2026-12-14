@@ -3,6 +3,7 @@
  *
  * Avec la prop `ventes` (route /agriculteur/ventes), affiche à la place les
  * commandes passées sur les produits de l'agriculteur connecté.
+ * Pour l'administrateur (menu Commandes), affiche toutes les commandes.
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -15,16 +16,22 @@ import Spinner from '@/components/ui/Spinner';
 import { EmptyState, Pagination } from '@/components/ui/StatCard';
 import { usePagination } from '@/hooks/useDebounce';
 import { commandeApi } from '@/api/index';
+import { useAuth } from '@/hooks/useAuth';
 import { formatMonnaie, formatDateTime } from '@/utils/formatters';
 import { BADGE_VARIANT_COMMANDE, LABELS_STATUT_COMMANDE } from '@/utils/constants';
 
 function MesCommandesPage({ ventes = false }) {
   const navigate                           = useNavigate();
   const { page, setPage, paginationParams } = usePagination({ defaultSize: 10 });
+  const { isAdmin }                        = useAuth();
+  const toutes       = !ventes && isAdmin;
+  const voirAcheteur = ventes || toutes;
 
   const { data, isLoading } = useQuery({
-    queryKey: [ventes ? 'mes-ventes' : 'mes-commandes', paginationParams],
-    queryFn:  () => (ventes ? commandeApi.getMesVentes : commandeApi.getMesCommandes)({
+    queryKey: [ventes ? 'mes-ventes' : toutes ? 'toutes-commandes' : 'mes-commandes', paginationParams],
+    queryFn:  () => (ventes ? commandeApi.getMesVentes
+                    : toutes ? commandeApi.getToutes
+                    : commandeApi.getMesCommandes)({
       ...paginationParams,
       sort: 'dateCommande,desc',
     }),
@@ -43,6 +50,12 @@ function MesCommandesPage({ ventes = false }) {
             description="Les commandes passées sur vos produits apparaîtront ici."
             action={{ label: 'Publier une annonce', onClick: () => navigate('/agriculteur/produits/publier') }}
           />
+        ) : toutes ? (
+          <EmptyState
+            icon={<ShoppingCart size={32} />}
+            titre="Aucune commande"
+            description="Aucune commande n'a encore été passée sur la marketplace."
+          />
         ) : (
           <EmptyState
             icon={<ShoppingCart size={32} />}
@@ -58,7 +71,7 @@ function MesCommandesPage({ ventes = false }) {
               <thead>
                 <tr>
                   <th>Date</th>
-                  {ventes && <th>Acheteur</th>}
+                  {voirAcheteur && <th>Acheteur</th>}
                   <th>Montant</th>
                   <th>Statut</th>
                   <th>Adresse</th>
@@ -69,7 +82,7 @@ function MesCommandesPage({ ventes = false }) {
                 {data.content.map((commande) => (
                   <tr key={commande.id}>
                     <td>{formatDateTime(commande.dateCommande)}</td>
-                    {ventes && <td>{commande.acheteurNom}</td>}
+                    {voirAcheteur && <td>{commande.acheteurNom}</td>}
                     <td className="font-semibold">{formatMonnaie(commande.montantTotal)}</td>
                     <td>
                       <Badge variant={BADGE_VARIANT_COMMANDE[commande.statut]}>

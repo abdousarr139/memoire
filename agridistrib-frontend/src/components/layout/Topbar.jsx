@@ -65,7 +65,9 @@ function Topbar() {
   // Menu déroulant du profil (ouvert/fermé)
   const [menuProfilOuvert, setMenuProfilOuvert] = useState(false);
 
-  const titre = getTitrePage(location.pathname);
+  const titre = location.pathname === '/commandes' && user?.role === 'ADMIN'
+    ? 'Commandes de la marketplace'
+    : getTitrePage(location.pathname);
 
   return (
     <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0">
