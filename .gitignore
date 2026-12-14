@@ -1,0 +1,20 @@
+# Secrets : ne jamais publier
+.env
+.env.*
+!.env.example
+!agridistrib-frontend/.env.development
+
+# Dépendances et fichiers générés
+node_modules/
+agridistrib-frontend/dist/
+agridistrib-backend/target/
+
+# Éditeurs et outils
+.idea/
+.vscode/
+.claude/
+*.iml
+*.log
+
+# Fichier vide créé par erreur par une redirection
+$null

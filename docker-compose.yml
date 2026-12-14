@@ -1,0 +1,112 @@
+version: '3.9'
+
+services:
+
+  # ==========================================
+  # PostgreSQL 15
+  # ==========================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: agridistrib-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-agridistrib_db}
+      POSTGRES_USER:     ${POSTGRES_USER:-agridistrib_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - agridistrib-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agridistrib_user} -d ${POSTGRES_DB:-agridistrib_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ==========================================
+  # Redis 7
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: agridistrib-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?Définir REDIS_PASSWORD dans .env}
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - agridistrib-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?Définir REDIS_PASSWORD dans .env}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # Spring Boot Backend
+  # ==========================================
+  backend:
+    build:
+      context: ./agridistrib-backend        # dossier agridistrib sur le Bureau
+      dockerfile: Dockerfile
+    image: agridistrib-backend:latest
+    container_name: agridistrib-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE:         docker
+      SPRING_DATASOURCE_URL:          jdbc:postgresql://postgres:5432/${POSTGRES_DB:-agridistrib_db}
+      SPRING_DATASOURCE_USERNAME:     ${POSTGRES_USER:-agridistrib_user}
+      SPRING_DATASOURCE_PASSWORD:     ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+      SPRING_DATA_REDIS_HOST:         redis
+      SPRING_DATA_REDIS_PORT:         6379
+      SPRING_DATA_REDIS_PASSWORD:     ${REDIS_PASSWORD:?Définir REDIS_PASSWORD dans .env}
+      JWT_SECRET:                     ${JWT_SECRET:?La variable JWT_SECRET doit être définie dans .env}
+      JWT_EXPIRATION:                 ${JWT_EXPIRATION:-3600000}
+      JAVA_TOOL_OPTIONS:              "-Xms256m -Xmx512m -XX:+UseContainerSupport"
+    ports:
+      - "8080:8080"
+    networks:
+      - agridistrib-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+
+  # ==========================================
+  # React Frontend (Nginx)
+  # ==========================================
+  frontend:
+    build:
+      context: ./agridistrib-frontend   # dossier agridistrib-frontend sur le Bureau
+      dockerfile: Dockerfile.frontend
+    image: agridistrib-frontend:latest
+    container_name: agridistrib-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    networks:
+      - agridistrib-net
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  agridistrib-net:
+    driver: bridge

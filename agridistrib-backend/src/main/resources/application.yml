@@ -1,0 +1,125 @@
+spring:
+  application:
+    name: agridistrib
+
+  # Secrets lus dans le fichier .env (non versionné), que l'application soit
+  # lancée depuis la racine du projet ou depuis le dossier du backend.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+
+  # -----------------------------------------------------------------------
+  # Désactiver l'auto-configuration Redis en développement
+  # Redis n'est pas requis pour démarrer — il sera activé en production.
+  # Supprimer cette ligne quand Redis est installé localement.
+  # -----------------------------------------------------------------------
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+  # -----------------------------------------------------------------------
+  # Configuration PostgreSQL
+  # Les valeurs sensibles (mot de passe) sont surchargées par les profils
+  # dev/prod ou par les variables d'environnement Docker.
+  # -----------------------------------------------------------------------
+  datasource:
+    url: jdbc:postgresql://localhost:5432/agridistrib_db
+    username: ${DB_USERNAME:agridistrib_user}
+    password: ${DB_PASSWORD:${POSTGRES_PASSWORD:}}
+    driver-class-name: org.postgresql.Driver
+    # HikariCP : pool de connexions optimisé pour PostgreSQL
+    hikari:
+      maximum-pool-size: 10      # Max connexions simultanées vers PostgreSQL
+      minimum-idle: 2            # Connexions maintenues en veille
+      connection-timeout: 30000  # 30s avant échec de connexion
+      idle-timeout: 600000       # 10min avant fermeture d'une connexion idle
+
+  jpa:
+    # Le schéma est géré par Flyway (src/main/resources/db/migration/).
+    # Hibernate se contente de valider qu'il correspond aux entités JPA.
+    hibernate:
+      ddl-auto: validate
+    # Affiche les requêtes SQL en dev (désactiver en prod)
+    show-sql: false
+    # Open Session In View DÉSACTIVÉ : tout le mapping entité → DTO doit
+    # se faire à l'intérieur des méthodes @Transactional des Services
+    # (jamais dans les Controllers). Laisser OSIV actif masque les N+1
+    # et permet par erreur de sérialiser des entités/proxies lazy.
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        # Format les requêtes SQL dans les logs (lisibilité)
+        format_sql: true
+        # Optimisation : regroupe les INSERT/UPDATE en batch
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+
+  # -----------------------------------------------------------------------
+  # Configuration Redis (cache)
+  # Utilisé pour : sessions, données fréquentes (catalogue, intrants)
+  # -----------------------------------------------------------------------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+
+# -----------------------------------------------------------------------
+# Configuration JWT
+# Le secret DOIT être encodé en Base64 et faire au moins 32 caractères.
+# En production, utiliser une variable d'environnement sécurisée.
+# -----------------------------------------------------------------------
+jwt:
+  # Générer avec : openssl rand -base64 64
+  # Pas de valeur par défaut : le démarrage échoue si JWT_SECRET n'est pas
+  # positionnée, plutôt que de démarrer avec un secret connu/prévisible.
+  secret: ${JWT_SECRET}
+  expiration: 3600000           # 1 heure en millisecondes
+  refresh-expiration: 604800000  # 7 jours en millisecondes
+
+app:
+  # Cookies Secure (HTTPS uniquement) : false en local (pas de TLS ici).
+  # Mettre à true dès qu'un reverse-proxy termine le TLS devant l'appli.
+  cookie-secure: ${COOKIE_SECURE:false}
+
+# -----------------------------------------------------------------------
+# Configuration du serveur
+# -----------------------------------------------------------------------
+server:
+  port: ${SERVER_PORT:8080}
+  # Préfixe global pour tous les endpoints (optionnel)
+  # servlet:
+  #   context-path: /agridistrib
+
+# -----------------------------------------------------------------------
+# Configuration Swagger / OpenAPI
+# -----------------------------------------------------------------------
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    # Trie les endpoints par tag (module) dans Swagger UI
+    tags-sorter: alpha
+    operations-sorter: method
+
+# -----------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------
+logging:
+  level:
+    com.agridistrib: DEBUG           # Logs détaillés de notre code
+    org.springframework.security: INFO
+    org.hibernate.SQL: DEBUG         # Requêtes SQL (désactiver en prod)
+    # org.hibernate.type: TRACE      # NE PAS activer : journalise les valeurs
+    # des paramètres SQL en clair (emails, montants...), même en dev.
+  pattern:
+    console: "%d{HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

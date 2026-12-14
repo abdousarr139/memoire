@@ -1,0 +1,9 @@
+# Ne pas copier ces dossiers dans l'image Docker
+target/
+.idea/
+.vscode/
+*.iml
+*.log
+logs/
+.git/
+.env
