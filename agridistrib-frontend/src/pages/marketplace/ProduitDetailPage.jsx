@@ -16,11 +16,12 @@ import useAuth from '@/hooks/useAuth';
 import { produitApi, commandeApi } from '@/api/index';
 import { formatMonnaie, formatQuantite, formatDate, formatNomComplet } from '@/utils/formatters';
 import { BADGE_VARIANT_PRODUIT, LABELS_STATUT_PRODUIT } from '@/utils/constants';
+import { photoProduit } from '@/utils/imagesProduits';
 
 function ProduitDetailPage() {
   const { id }             = useParams();
   const navigate           = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAcheteur } = useAuth();
   const queryClient        = useQueryClient();
 
   const [quantite, setQuantite] = useState(1);
@@ -81,7 +82,11 @@ function ProduitDetailPage() {
 
         {/* ---- Infos produit (2/3) ---- */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="card p-6">
+          <div className="card overflow-hidden">
+            {photoProduit(produit) && (
+              <img src={photoProduit(produit)} alt={produit.nom} className="w-full h-64 object-cover" />
+            )}
+          <div className="p-6">
 
             {/* Catégorie + statut */}
             <div className="flex items-center gap-2 mb-3">
@@ -132,6 +137,7 @@ function ProduitDetailPage() {
               </div>
             </div>
           </div>
+          </div>
         </div>
 
         {/* ---- Formulaire de commande (1/3) ---- */}
@@ -147,6 +153,10 @@ function ProduitDetailPage() {
               >
                 Se connecter
               </Button>
+            </div>
+          ) : !isAcheteur ? (
+            <div className="alert-info text-sm">
+              La commande est réservée aux comptes acheteurs de la marketplace.
             </div>
           ) : produit.statut !== 'DISPONIBLE' ? (
             <div className="alert-warning text-sm">

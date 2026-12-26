@@ -27,10 +27,13 @@ import java.util.UUID;
  *   1. L'acheteur passe une commande (statut EN_ATTENTE)
  *   2. Il initie un paiement (Wave, Orange Money, etc.)
  *      → Paiement créé en base (statut EN_ATTENTE)
- *   3. L'opérateur mobile confirme via webhook OU l'acheteur valide manuellement
- *      → PATCH /api/paiements/{id}/confirmer avec la référence opérateur
+ *   3. Paiement électronique : l'acheteur saisit la référence de l'opérateur
+ *      (ou, plus tard, un webhook de l'opérateur)
+ *      Paiement en espèces : le vendeur confirme la réception de l'argent,
+ *      à la livraison, sans référence
+ *      → PATCH /api/paiements/{id}/confirmer
  *      → Paiement passe en REUSSI
- *      → Commande passe automatiquement en CONFIRMEE
+ *      → Commande en attente passe automatiquement en CONFIRMEE
  *
  * Idempotence :
  *   La referenceTransaction est unique en base. Si l'opérateur envoie
@@ -136,12 +139,31 @@ public class PaiementService {
                         "Paiement introuvable : " + paiementId
                 ));
 
-        // Contrôle d'accès : seul l'acheteur de la commande (ou l'ADMIN) confirme
-        if (auteur.getRole() != Role.ADMIN &&
-                !paiement.getCommande().getAcheteur().getId().equals(auteur.getId())) {
-            throw new BusinessException(
-                    "Accès refusé : vous ne pouvez confirmer que le paiement de vos propres commandes."
-            );
+        boolean especes = paiement.getMethode() == MethodePaiement.ESPECES;
+        boolean admin = auteur.getRole() == Role.ADMIN;
+
+        if (especes) {
+            // Espèces : il n'y a pas de référence d'opérateur. C'est le vendeur
+            // (ou l'ADMIN) qui confirme avoir reçu l'argent, pas l'acheteur.
+            boolean vendeur = paiement.getCommande().getLignes().stream().anyMatch(l ->
+                    l.getProduit().getAgriculteur().getUtilisateur().getId().equals(auteur.getId()));
+            if (!admin && !vendeur) {
+                throw new BusinessException(
+                        "Un paiement en espèces est confirmé par le vendeur, à la réception de l'argent."
+                );
+            }
+            referenceTransaction = null;
+        } else {
+            // Paiement électronique : seul l'acheteur de la commande (ou l'ADMIN) confirme
+            if (!admin && !paiement.getCommande().getAcheteur().getId().equals(auteur.getId())) {
+                throw new BusinessException(
+                        "Accès refusé : vous ne pouvez confirmer que le paiement de vos propres commandes."
+                );
+            }
+            if (referenceTransaction == null || referenceTransaction.isBlank()) {
+                throw new BusinessException("La référence de la transaction est obligatoire.");
+            }
+            referenceTransaction = referenceTransaction.trim();
         }
 
         // Idempotence : si déjà confirmé avec la même référence, on retourne l'existant

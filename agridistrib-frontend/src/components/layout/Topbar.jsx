@@ -33,6 +33,7 @@ const TITRES_PAGES = {
   '/agriculteur/dashboard':           'Mon tableau de bord',
   '/agriculteur/profil':              'Mon profil agriculteur',
   '/agriculteur/produits/publier':    'Publier une annonce',
+  '/agriculteur/ventes':              'Mes ventes',
   '/distributeur/dashboard':          'Tableau de bord distributeur',
   '/distributeur/stocks':             'Mes stocks d\'intrants',
   '/distributeur/distributions':      'Historique des livraisons',
@@ -65,9 +66,11 @@ function Topbar() {
   // Menu déroulant du profil (ouvert/fermé)
   const [menuProfilOuvert, setMenuProfilOuvert] = useState(false);
 
-  const titre = location.pathname === '/commandes' && user?.role === 'ADMIN'
-    ? 'Commandes de la marketplace'
-    : getTitrePage(location.pathname);
+  const titre = location.pathname.startsWith('/commandes/')
+    ? 'Détail de la commande'
+    : location.pathname === '/commandes' && user?.role === 'ADMIN'
+      ? 'Commandes de la marketplace'
+      : getTitrePage(location.pathname);
 
   return (
     <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0">

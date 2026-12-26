@@ -1,5 +1,6 @@
 package com.agridistrib.controller;
 
+import com.agridistrib.dto.response.ApprovisionnementResponseDTO;
 import com.agridistrib.dto.response.StockResponseDTO;
 import com.agridistrib.entity.Utilisateur;
 import com.agridistrib.entity.enums.Role;
@@ -85,10 +86,43 @@ public class StockController {
     public ResponseEntity<StockResponseDTO> approvisionner(
             @RequestParam UUID distributeurId,
             @RequestParam UUID intrantId,
-            @RequestParam BigDecimal quantite
+            @RequestParam BigDecimal quantite,
+            @AuthenticationPrincipal Utilisateur administrateur
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(stockService.approvisionner(distributeurId, intrantId, quantite));
+                .body(stockService.approvisionner(distributeurId, intrantId, quantite, administrateur));
+    }
+
+    /**
+     * Historique de tous les approvisionnements (ADMIN), filtrable par distributeur.
+     */
+    @GetMapping("/approvisionnements")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Historique des approvisionnements (ADMIN)")
+    public ResponseEntity<Page<ApprovisionnementResponseDTO>> approvisionnements(
+            @RequestParam(required = false) UUID distributeurId,
+            @PageableDefault(size = 20) Pageable pageable
+    ) {
+        return ResponseEntity.ok(stockService.historiqueApprovisionnements(distributeurId, pageable));
+    }
+
+    /**
+     * Approvisionnements reçus par le distributeur connecté.
+     */
+    @GetMapping("/mes-approvisionnements")
+    @PreAuthorize("hasRole('DISTRIBUTEUR')")
+    @Operation(summary = "Approvisionnements reçus (distributeur connecté)")
+    public ResponseEntity<Page<ApprovisionnementResponseDTO>> mesApprovisionnements(
+            @AuthenticationPrincipal Utilisateur utilisateur,
+            @PageableDefault(size = 20) Pageable pageable
+    ) {
+        UUID distributeurId = distributeurRepository
+                .findByUtilisateurId(utilisateur.getId())
+                .orElseThrow(() -> new com.agridistrib.exception.ResourceNotFoundException(
+                        "Aucun profil distributeur trouvé pour cet utilisateur."
+                ))
+                .getId();
+        return ResponseEntity.ok(stockService.historiqueApprovisionnements(distributeurId, pageable));
     }
 }

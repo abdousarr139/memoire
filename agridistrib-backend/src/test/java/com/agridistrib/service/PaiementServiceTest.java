@@ -114,6 +114,44 @@ class PaiementServiceTest {
     }
 
     @Test
+    void especesConfirmeesParLeVendeurSansReference() {
+        Commande commande = commande(StatutCommande.EN_ATTENTE);
+        Paiement paiement = paiement(commande, StatutPaiement.EN_ATTENTE);
+        paiement.setMethode(MethodePaiement.ESPECES);
+        when(paiementRepository.findById(paiement.getId())).thenReturn(Optional.of(paiement));
+
+        paiementService.confirmer(paiement.getId(), null, vendeur);
+
+        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
+        assertThat(paiement.getReferenceTransaction()).isNull();
+        assertThat(commande.getStatut()).isEqualTo(StatutCommande.CONFIRMEE);
+    }
+
+    @Test
+    void especesNePeuventPasEtreConfirmeesParLAcheteur() {
+        Commande commande = commande(StatutCommande.EN_ATTENTE);
+        Paiement paiement = paiement(commande, StatutPaiement.EN_ATTENTE);
+        paiement.setMethode(MethodePaiement.ESPECES);
+        when(paiementRepository.findById(paiement.getId())).thenReturn(Optional.of(paiement));
+
+        assertThatThrownBy(() -> paiementService.confirmer(paiement.getId(), "REF", acheteur))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("vendeur");
+        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.EN_ATTENTE);
+    }
+
+    @Test
+    void paiementElectroniqueExigeUneReference() {
+        Commande commande = commande(StatutCommande.EN_ATTENTE);
+        Paiement paiement = paiement(commande, StatutPaiement.EN_ATTENTE);
+        when(paiementRepository.findById(paiement.getId())).thenReturn(Optional.of(paiement));
+
+        assertThatThrownBy(() -> paiementService.confirmer(paiement.getId(), "  ", acheteur))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("référence");
+    }
+
+    @Test
     void consultationReserveeAuxPersonnesConcernees() {
         Commande commande = commande(StatutCommande.CONFIRMEE);
         Paiement paiement = paiement(commande, StatutPaiement.REUSSI);

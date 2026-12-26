@@ -2,7 +2,8 @@
  * CommandeDetailPage.jsx — Détail d'une commande.
  *
  *   Acheteur              → paiement, annulation
- *   Vendeur (agriculteur) → faire avancer la commande, annulation
+ *   Vendeur (agriculteur) → faire avancer la commande, annulation,
+ *                           confirmer la réception d'un paiement en espèces
  *   Admin                 → idem vendeur, sur toutes les commandes
  *
  * Les droits réels sont vérifiés côté serveur (CommandeService) :
@@ -12,7 +13,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CreditCard, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, CheckCircle, XCircle, Banknote } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import Badge from '@/components/ui/Badge';
@@ -45,6 +46,7 @@ function CommandeDetailPage() {
   const [methode, setMethode]       = useState(METHODE_PAIEMENT.WAVE);
   const [reference, setReference]   = useState('');
   const [etapePaiement, setEtape]   = useState('choix'); // 'choix' | 'confirmation'
+  const [changerMoyen, setChangerMoyen] = useState(false);
 
   const { data: commande, isLoading } = useQuery({
     queryKey: ['commande', id],
@@ -54,7 +56,7 @@ function CommandeDetailPage() {
   const { data: paiement } = useQuery({
     queryKey: ['paiement', id],
     queryFn:  () => paiementApi.getByCommande(id),
-    enabled:  !!commande && commande.statut !== 'EN_ATTENTE',
+    enabled:  !!commande,
     retry:    false,
   });
 
@@ -62,8 +64,15 @@ function CommandeDetailPage() {
   const initierMutation = useMutation({
     mutationFn: () => paiementApi.initier(id, methode),
     onSuccess: () => {
-      setEtape('confirmation');
-      toast.success(`Paiement ${LABELS_METHODE_PAIEMENT[methode]} initié`);
+      queryClient.invalidateQueries({ queryKey: ['paiement', id] });
+      setChangerMoyen(false);
+      if (methode === METHODE_PAIEMENT.ESPECES) {
+        // Espèces : pas de référence à saisir, le vendeur confirmera à la réception de l'argent
+        toast.success('Paiement en espèces enregistré : vous réglerez le vendeur à la livraison.');
+      } else {
+        setEtape('confirmation');
+        toast.success(`Paiement ${LABELS_METHODE_PAIEMENT[methode]} initié`);
+      }
     },
     onError: (err) => toast.error(err?.response?.data?.message || 'Erreur'),
   });
@@ -78,6 +87,18 @@ function CommandeDetailPage() {
       setEtape('choix');
     },
     onError: (err) => toast.error(err?.response?.data?.message || 'Référence invalide'),
+  });
+
+  // Confirmer la réception d'un paiement en espèces (vendeur / admin)
+  const receptionEspecesMutation = useMutation({
+    mutationFn: (paiementId) => paiementApi.confirmer(paiementId, ''),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['commande', id] });
+      queryClient.invalidateQueries({ queryKey: ['paiement', id] });
+      queryClient.invalidateQueries({ queryKey: ['mes-ventes'] });
+      toast.success('Réception du paiement en espèces confirmée');
+    },
+    onError: (err) => toast.error(err?.response?.data?.message || 'Erreur'),
   });
 
   const rafraichir = () => {
@@ -121,6 +142,9 @@ function CommandeDetailPage() {
   const etapeSuivante = peutGerer ? ETAPE_SUIVANTE[commande.statut] : null;
   const peutAnnuler  = STATUTS_ANNULABLES.includes(commande.statut);
   const retourVentes = !estAcheteur && isAgriculteur;
+  const especesEnAttente = paiement?.methode === METHODE_PAIEMENT.ESPECES
+    && paiement?.statut === 'EN_ATTENTE'
+    && commande.statut !== 'ANNULEE';
 
   return (
     <div className="max-w-2xl mx-auto space-y-5">
@@ -196,7 +220,38 @@ function CommandeDetailPage() {
       )}
 
       {/* ---- Section paiement (acheteur uniquement) ---- */}
-      {estAcheteur && commande.statut === 'EN_ATTENTE' && (
+      {/* ---- Paiement en espèces en attente ---- */}
+      {especesEnAttente && (
+        <div className="card p-5 bg-amber-50 border-amber-200 space-y-3">
+          <div className="flex items-start gap-3">
+            <Banknote size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-900">
+                Paiement en espèces à la livraison · {formatMonnaie(paiement.montant ?? commande.montantTotal)}
+              </p>
+              <p className="text-sm text-amber-800">
+                {peutGerer
+                  ? "Confirmez la réception de l'argent lorsque l'acheteur vous a payé."
+                  : "Vous réglerez le vendeur en espèces à la réception. C'est lui qui confirmera le paiement."}
+              </p>
+            </div>
+          </div>
+          {peutGerer && (
+            <Button icon={<CheckCircle size={15} />}
+              loading={receptionEspecesMutation.isPending}
+              onClick={() => receptionEspecesMutation.mutate(paiement.id)}>
+              Confirmer la réception du paiement
+            </Button>
+          )}
+          {estAcheteur && commande.statut === 'EN_ATTENTE' && !changerMoyen && (
+            <Button variant="secondary" onClick={() => setChangerMoyen(true)}>
+              Choisir un autre moyen de paiement
+            </Button>
+          )}
+        </div>
+      )}
+
+      {estAcheteur && commande.statut === 'EN_ATTENTE' && (!especesEnAttente || changerMoyen) && (
         <div className="card p-6">
           <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <CreditCard size={16} />
@@ -225,7 +280,9 @@ function CommandeDetailPage() {
               <Button className="w-full" icon={<CreditCard size={15} />}
                 loading={initierMutation.isPending}
                 onClick={() => initierMutation.mutate()}>
-                Payer {formatMonnaie(commande.montantTotal)} avec {LABELS_METHODE_PAIEMENT[methode]}
+                {methode === METHODE_PAIEMENT.ESPECES
+                  ? `Payer ${formatMonnaie(commande.montantTotal)} en espèces à la livraison`
+                  : `Payer ${formatMonnaie(commande.montantTotal)} avec ${LABELS_METHODE_PAIEMENT[methode]}`}
               </Button>
             </div>
           ) : (
@@ -268,8 +325,11 @@ function CommandeDetailPage() {
           <div>
             <p className="font-medium text-green-900">Paiement confirmé</p>
             <p className="text-sm text-green-700">
-              Réf: {paiement.referenceTransaction} ·{' '}
+              {paiement.referenceTransaction
+                ? <>Réf: {paiement.referenceTransaction} · </>
+                : null}
               {LABELS_METHODE_PAIEMENT[paiement.methode]}
+              {paiement.methode === METHODE_PAIEMENT.ESPECES && ' · reçu par le vendeur'}
             </p>
           </div>
         </div>

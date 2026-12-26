@@ -17,6 +17,14 @@ export const stockApi = {
     axiosInstance.post('/stocks/approvisionner', null, {
       params: { distributeurId, intrantId, quantite }
     }).then(r => r.data),
+
+  /** Historique des approvisionnements (ADMIN), filtrable par distributeur. */
+  getApprovisionnements: (params) =>
+    axiosInstance.get('/stocks/approvisionnements', { params }).then(r => r.data),
+
+  /** Historique des approvisionnements reçus par le distributeur connecté. */
+  getMesApprovisionnements: (params) =>
+    axiosInstance.get('/stocks/mes-approvisionnements', { params }).then(r => r.data),
 };
 
 /**

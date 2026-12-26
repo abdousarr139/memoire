@@ -6,7 +6,7 @@
  *   Un agriculteur ne voit pas les menus admin, et inversement.
  *
  *   ADMIN        → Dashboard, Agriculteurs, Quotas, Stocks, Rapports
- *   AGRICULTEUR  → Mon profil, Mes quotas, Marketplace, Mes ventes, Mes commandes
+ *   AGRICULTEUR  → Mon profil, Mes quotas, Marketplace, Mes ventes
  *   DISTRIBUTEUR → Mes stocks, Distributions, Agriculteurs
  *   ACHETEUR     → Marketplace, Mes commandes
  *
@@ -80,7 +80,6 @@ const NAV_CONFIG = {
         { to: '/marketplace',                  label: 'Catalogue',          icon: <ShoppingBag size={18} /> },
         { to: '/agriculteur/produits/publier', label: 'Publier une annonce', icon: <Sprout size={18} /> },
         { to: '/agriculteur/ventes',           label: 'Mes ventes',          icon: <Receipt size={18} /> },
-        { to: '/commandes',                    label: 'Mes commandes',       icon: <ShoppingCart size={18} /> },
       ],
     },
   ],

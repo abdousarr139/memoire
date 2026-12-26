@@ -20,6 +20,7 @@ import useLogout from '@/hooks/useLogout';
 import { produitApi } from '@/api/index';
 import { formatMonnaie, formatQuantite, truncate, getInitiales } from '@/utils/formatters';
 import { CATEGORIES_PRODUITS, BADGE_VARIANT_PRODUIT } from '@/utils/constants';
+import { photoProduit, iconeCategorie } from '@/utils/imagesProduits';
 
 /**
  * Barre de navigation supérieure de la marketplace.
@@ -126,7 +127,7 @@ function MarketplaceNavbar() {
 
 function CataloguePage() {
   const navigate            = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAcheteur } = useAuth();
 
   // Filtres
   const [search, setSearch]       = useState('');
@@ -233,7 +234,7 @@ function CataloguePage() {
                 <ProduitCard
                   key={produit.id}
                   produit={produit}
-                  isAuthenticated={isAuthenticated}
+                  isAcheteur={isAcheteur}
                   onDetail={() => navigate(`/marketplace/${produit.id}`)}
                 />
               ))}
@@ -250,22 +251,24 @@ function CataloguePage() {
 /**
  * Carte d'un produit dans la grille du catalogue.
  */
-function ProduitCard({ produit, isAuthenticated, onDetail }) {
+function ProduitCard({ produit, isAcheteur, onDetail }) {
   return (
     <div
       className="card overflow-hidden cursor-pointer hover:shadow-md transition-shadow group"
       onClick={onDetail}
     >
-      <div className="h-32 bg-gradient-to-br from-primary-50 to-green-100 flex items-center justify-center">
-        <span className="text-4xl">
-          {produit.categorie === 'Céréales'     ? '🌾' :
-           produit.categorie === 'Légumineuses' ? '🫘' :
-           produit.categorie === 'Oléagineux'   ? '🥜' :
-           produit.categorie === 'Légumes'      ? '🥬' :
-           produit.categorie === 'Fruits'       ? '🍊' :
-           produit.categorie === 'Tubercules'   ? '🍠' : '🌱'}
-        </span>
-      </div>
+      {photoProduit(produit) ? (
+        <img
+          src={photoProduit(produit)}
+          alt={produit.nom}
+          loading="lazy"
+          className="h-40 w-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+      ) : (
+        <div className="h-40 bg-gradient-to-br from-primary-50 to-green-100 flex items-center justify-center">
+          <span className="text-4xl">{iconeCategorie(produit.categorie)}</span>
+        </div>
+      )}
 
       <div className="p-4">
         <Badge variant={BADGE_VARIANT_PRODUIT[produit.statut]} className="mb-2">
@@ -302,13 +305,13 @@ function ProduitCard({ produit, isAuthenticated, onDetail }) {
         </div>
 
         <Button
-          variant={isAuthenticated ? 'primary' : 'secondary'}
+          variant={isAcheteur ? 'primary' : 'secondary'}
           size="sm"
           className="w-full mt-3"
           icon={<ShoppingCart size={13} />}
           onClick={(e) => { e.stopPropagation(); onDetail(); }}
         >
-          {isAuthenticated ? 'Commander' : 'Voir le détail'}
+          {isAcheteur ? 'Commander' : 'Voir le détail'}
         </Button>
       </div>
     </div>

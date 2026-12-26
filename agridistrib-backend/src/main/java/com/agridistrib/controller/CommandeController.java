@@ -49,7 +49,7 @@ public class CommandeController {
      * Le stock des produits est décrémenté immédiatement à la commande.
      */
     @PostMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ACHETEUR')")
     @Operation(summary = "Passer une commande")
     public ResponseEntity<CommandeResponseDTO> creer(
             @Valid @RequestBody CommandeRequestDTO dto,

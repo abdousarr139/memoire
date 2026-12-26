@@ -1,12 +1,16 @@
 package com.agridistrib.service;
 
+import com.agridistrib.dto.response.ApprovisionnementResponseDTO;
 import com.agridistrib.dto.response.StockResponseDTO;
+import com.agridistrib.entity.Approvisionnement;
 import com.agridistrib.entity.Distributeur;
 import com.agridistrib.entity.Intrant;
 import com.agridistrib.entity.Stock;
+import com.agridistrib.entity.Utilisateur;
 import com.agridistrib.exception.BusinessException;
 import com.agridistrib.exception.ResourceNotFoundException;
 import com.agridistrib.mapper.StockMapper;
+import com.agridistrib.repository.ApprovisionnementRepository;
 import com.agridistrib.repository.DistributeurRepository;
 import com.agridistrib.repository.IntrantRepository;
 import com.agridistrib.repository.StockRepository;
@@ -35,6 +39,7 @@ import java.util.UUID;
 public class StockService {
 
     private final StockRepository stockRepository;
+    private final ApprovisionnementRepository approvisionnementRepository;
     private final DistributeurRepository distributeurRepository;
     private final IntrantRepository intrantRepository;
     private final StockMapper stockMapper;
@@ -46,14 +51,18 @@ public class StockService {
      * on ajoute la quantité. Sinon on crée une nouvelle ligne de stock.
      *
      * Logique "upsert" : INSERT ou UPDATE selon l'existence.
+     * Chaque approvisionnement est en plus enregistré dans l'historique
+     * (Approvisionnement), avec sa date et l'administrateur qui l'a saisi.
      *
      * @param distributeurId ID du distributeur à approvisionner
      * @param intrantId      ID de l'intrant à ajouter
      * @param quantite       Quantité à ajouter (doit être positive)
+     * @param administrateur Administrateur connecté qui enregistre l'approvisionnement
      * @throws BusinessException si la quantité est nulle ou négative
      */
     @Transactional
-    public StockResponseDTO approvisionner(UUID distributeurId, UUID intrantId, BigDecimal quantite) {
+    public StockResponseDTO approvisionner(UUID distributeurId, UUID intrantId, BigDecimal quantite,
+                                           Utilisateur administrateur) {
 
         // Validation de la quantité
         if (quantite == null || quantite.compareTo(BigDecimal.ZERO) <= 0) {
@@ -95,7 +104,29 @@ public class StockService {
                     distributeurId, intrantId, quantite);
         }
 
-        return stockMapper.toResponse(stockRepository.save(stock));
+        stock = stockRepository.save(stock);
+
+        // Trace de l'approvisionnement : l'historique n'est jamais modifié
+        approvisionnementRepository.save(Approvisionnement.builder()
+                .stock(stock)
+                .administrateur(administrateur)
+                .quantite(quantite)
+                .build());
+
+        return stockMapper.toResponse(stock);
+    }
+
+    /**
+     * Historique des approvisionnements, du plus récent au plus ancien.
+     *
+     * @param distributeurId distributeur concerné, ou null pour tous (ADMIN)
+     */
+    @Transactional(readOnly = true)
+    public Page<ApprovisionnementResponseDTO> historiqueApprovisionnements(UUID distributeurId, Pageable pageable) {
+        Page<Approvisionnement> page = distributeurId == null
+                ? approvisionnementRepository.findAllByOrderByDateApprovisionnementDesc(pageable)
+                : approvisionnementRepository.findByStockDistributeurIdOrderByDateApprovisionnementDesc(distributeurId, pageable);
+        return page.map(stockMapper::toResponse);
     }
 
     /**

@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
-import { AlertTriangle, PackagePlus } from 'lucide-react';
+import { AlertTriangle, PackagePlus, History } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import Spinner from '@/components/ui/Spinner';
@@ -36,6 +36,13 @@ function StockListPage() {
   const { data: stocks, isLoading } = useQuery({
     queryKey: ['mes-stocks-detail'],
     queryFn:  () => stockApi.getMesStocks({ size: 50 }),
+  });
+
+  const { data: historique } = useQuery({
+    queryKey: ['historique-approvisionnements', isAdmin],
+    queryFn:  () => isAdmin
+      ? stockApi.getApprovisionnements({ size: 20 })
+      : stockApi.getMesApprovisionnements({ size: 20 }),
   });
 
   if (isLoading) {
@@ -127,11 +134,49 @@ function StockListPage() {
         )}
       </div>
 
+      {/* Historique des approvisionnements (une ligne par livraison de l'administration) */}
+      <div className="card">
+        <h3 className="font-semibold text-gray-900 flex items-center gap-2 mb-3">
+          <History size={16} /> Historique des approvisionnements
+        </h3>
+        {!historique?.content?.length ? (
+          <EmptyState titre="Aucun approvisionnement" description="Chaque approvisionnement effectué par l'administration apparaîtra ici." />
+        ) : (
+          <div className="table-container">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Intrant</th>
+                  {isAdmin && <th>Distributeur</th>}
+                  <th>Quantité ajoutée</th>
+                  <th>Effectué par</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historique.content.map((a) => (
+                  <tr key={a.id}>
+                    <td className="text-gray-500">{formatDate(a.dateApprovisionnement)}</td>
+                    <td className="font-medium">{a.intrantNom}</td>
+                    {isAdmin && <td>{a.distributeurNom || '—'}</td>}
+                    <td className="text-primary-700 font-semibold">+ {formatQuantite(a.quantite, a.unite)}</td>
+                    <td>{a.administrateurNom || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {isAdmin && (
         <ApprovisionnerModal
           isOpen={modalOuvert}
           onClose={() => setModalOuvert(false)}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['mes-stocks-detail'] })}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ['mes-stocks-detail'] });
+            queryClient.invalidateQueries({ queryKey: ['historique-approvisionnements'] });
+          }}
         />
       )}
     </div>

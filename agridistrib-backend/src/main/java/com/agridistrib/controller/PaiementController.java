@@ -42,7 +42,7 @@ public class PaiementController {
      * @param methode    Méthode choisie : WAVE, ORANGE_MONEY, FREE_MONEY...
      */
     @PostMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ACHETEUR')")
     @Operation(summary = "Initier un paiement")
     public ResponseEntity<PaiementResponseDTO> initier(
             @RequestParam UUID commandeId,
@@ -68,11 +68,11 @@ public class PaiementController {
      * @param reference Référence de transaction retournée par l'opérateur
      */
     @PatchMapping("/{id}/confirmer")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Confirmer un paiement (acheteur ou webhook opérateur)")
+    @PreAuthorize("hasAnyRole('ACHETEUR', 'AGRICULTEUR', 'ADMIN')")
+    @Operation(summary = "Confirmer un paiement (référence de l'acheteur, ou réception des espèces par le vendeur)")
     public ResponseEntity<PaiementResponseDTO> confirmer(
             @PathVariable UUID id,
-            @RequestParam String reference,
+            @RequestParam(required = false) String reference,
             @AuthenticationPrincipal Utilisateur utilisateur
     ) {
         return ResponseEntity.ok(paiementService.confirmer(id, reference, utilisateur));
