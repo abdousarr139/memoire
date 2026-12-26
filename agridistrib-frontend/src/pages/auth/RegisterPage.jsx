@@ -76,7 +76,7 @@ function RegisterPage() {
             <Leaf size={24} className="text-white" />
           </div>
           <h1 className="text-xl font-semibold text-gray-900">Créer un compte</h1>
-          <p className="text-gray-500 text-sm mt-1">Rejoignez la plateforme AgriDistrib</p>
+          <p className="text-gray-500 text-sm mt-1">Rejoignez la plateforme AgriDistribution</p>
         </div>
 
         <div className="card px-7 py-7">

@@ -98,7 +98,7 @@ function LoginPage() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-600 mb-4">
             <Leaf size={28} className="text-white" />
           </div>
-          <h1 className="text-2xl font-semibold text-gray-900">AgriDistrib</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">AgriDistribution</h1>
           <p className="text-gray-500 mt-1 text-sm">Connectez-vous à votre compte</p>
         </div>
 

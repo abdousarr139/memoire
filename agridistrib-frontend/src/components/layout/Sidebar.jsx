@@ -146,7 +146,7 @@ function Sidebar() {
           <Leaf size={20} className="text-white" />
         </div>
         <div>
-          <p className="font-semibold text-gray-900 text-base leading-tight">AgriDistrib</p>
+          <p className="font-semibold text-gray-900 text-base leading-tight">AgriDistribution</p>
           <p className="text-xs text-gray-400">Sénégal — 2025</p>
         </div>
       </div>

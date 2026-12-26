@@ -55,7 +55,7 @@ function getTitrePage(pathname) {
       return titre;
     }
   }
-  return 'AgriDistrib';
+  return 'AgriDistribution';
 }
 
 function Topbar() {

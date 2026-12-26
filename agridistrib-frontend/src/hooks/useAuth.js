@@ -52,7 +52,8 @@ export function useAuth() {
    * @returns {string} Chemin React Router
    */
   const getDashboardRoute = () => {
-    switch (store.user?.role) {
+    // getState() : état à jour même juste après login() (inscription)
+    switch (useAuthStore.getState().user?.role) {
       case ROLES.ADMIN:        return '/admin/dashboard';
       case ROLES.AGRICULTEUR:  return '/agriculteur/dashboard';
       case ROLES.DISTRIBUTEUR: return '/distributeur/dashboard';

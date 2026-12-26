@@ -41,7 +41,7 @@ function MarketplaceNavbar() {
         <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center">
           <Leaf size={16} className="text-white" />
         </div>
-        <span className="font-semibold text-gray-900 text-sm">AgriDistrib</span>
+        <span className="font-semibold text-gray-900 text-sm">AgriDistribution</span>
       </Link>
 
       {/* Actions droite */}
@@ -176,7 +176,7 @@ function CataloguePage() {
 
         {/* ---- En-tête marketplace ---- */}
         <div className="text-center py-4">
-          <h1 className="text-2xl font-semibold text-gray-900">Marketplace AgriDistrib</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">Marketplace AgriDistribution</h1>
           <p className="text-gray-500 mt-1 text-sm">
             Achetez directement auprès des agriculteurs du Sénégal
           </p>
